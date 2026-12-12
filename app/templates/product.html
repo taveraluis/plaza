@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} | {{ shop.name }}{% endblock %}
+{% block description %}{{ product.description }}{% endblock %}
+{% block og_type %}product{% endblock %}
+{% block og_image_meta %}{% if product.image_url %}<meta property="og:image" content="{{ base_url }}{{ product.image_url }}">{% elif shop.logo_url %}<meta property="og:image" content="{{ base_url }}{{ shop.logo_url }}">{% endif %}{% endblock %}
+{% block jsonld %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": {{ product.name | tojson }},
+  "description": {{ product.description | tojson }},
+  "brand": {"@type": "Brand", "name": {{ shop.name | tojson }}},
+  "offers": {
+    "@type": "Offer",
+    "priceCurrency": "MXN",
+    "price": "{{ '%.2f'|format(product.unit_price|float) }}",
+    "url": "{{ base_url }}/shops/{{ shop.slug }}/c/{{ catalog.slug }}/{{ product.slug }}"
+  }
+}
+</script>
+{% endblock %}
+{% block content %}
+<article class="wrap product-detail">
+  <p class="eyebrow"><a href="/shops/{{ shop.slug }}/c/{{ catalog.slug }}">{{ catalog.name }}</a></p>
+  <h1>{{ product.name }}</h1>
+  {% if product.image_url %}<p><img src="{{ product.image_url }}" alt="" style="max-width:420px;border-radius:1rem;"></p>{% endif %}
+  <p class="lede">{{ product.description }}</p>
+  <ul class="facts">
+    <li>Tipo <strong>{{ product.kind|es }}</strong></li>
+    <li>Precio unitario <strong>${{ '%.2f'|format(product.unit_price|float) }}</strong></li>
+    <li>Mínimo por pedido <strong>{{ product.min_order_qty }}</strong></li>
+    {% if product.preferential_unit_price %}
+    <li>Precio preferente <strong>${{ '%.2f'|format(product.preferential_unit_price|float) }}</strong> después de {{ product.preferential_after_qty }}</li>
+    {% endif %}
+    {% if product.stock is not none %}<li>Existencias <strong>{{ product.stock }}</strong></li>{% endif %}
+    {% if product.duration_minutes %}<li>Duración <strong>{{ product.duration_minutes }} min</strong></li>{% endif %}
+    {% if product.digital_note %}<li>{{ product.digital_note }}</li>{% endif %}
+  </ul>
+  {% if product.kind == 'commission' %}
+    {% if user %}
+    <form id="commission-form" data-listing="{{ product.id }}">
+      <label>Indicaciones <textarea name="brief" rows="4" required minlength="8"></textarea></label>
+      <p class="muted">{% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}</p>
+      <p class="error" data-error hidden></p>
+      <button class="btn" type="submit">Enviar solicitud de encargo</button>
+    </form>
+    {% else %}
+    <p><a href="/login">Entra</a> para solicitar un encargo.</p>
+    {% endif %}
+  {% else %}
+  <p>
+    {% if product.variants %}
+    <label>Variante
+      <select id="variant">
+        {% for v in product.variants %}
+        <option value="{{ v.id }}">{{ v.name }}{% if v.stock is not none %} ({{ v.stock }}){% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    {% if product.kind == 'appointment' %}<p>Elige el horario en el carrito.</p>{% endif %}
+    <label>Cantidad
+      <input type="number" min="{{ product.min_order_qty }}" value="{{ product.min_order_qty }}" id="qty">
+    </label>
+    <button class="btn" data-add data-shop="{{ shop.id }}" data-id="{{ product.id }}" data-name="{{ product.name }}" data-min="{{ product.min_order_qty }}" data-qty-from="qty" data-variant-from="variant">Agregar al carrito de este negocio</button>
+  </p>
+  <p><a href="/shops/{{ shop.slug }}/cart">Ir al carrito</a></p>
+  <p class="muted">{% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}</p>
+  <p><a href="https://wa.me/?text={{ (product.name ~ ' ' ~ base_url ~ '/shops/' ~ shop.slug ~ '/c/' ~ catalog.slug ~ '/' ~ product.slug)|urlencode }}" rel="noopener noreferrer" target="_blank">Compartir por WhatsApp</a></p>
+  {% endif %}
+</article>
+{% endblock %}

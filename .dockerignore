@@ -1,0 +1,9 @@
+**
+!requirements.txt
+!app/
+!app/**
+app/static/uploads/**
+**/__pycache__/
+!tests/
+!tests/**
+**/*.sqlite

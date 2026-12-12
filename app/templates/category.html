@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ category.name }} | {{ bakery }}{% endblock %}
+{% block content %}
+<section class="wrap">
+  <p class="eyebrow"><a href="/">Mercado</a></p>
+  <h1>{{ category.name }}</h1>
+  {% if blurb %}<p class="lede">{{ blurb }}</p>{% endif %}
+  <div class="product-grid">
+    {% for shop in shops %}
+    <a class="product-card" href="/shops/{{ shop.slug }}">
+      {% if shop.logo_url %}<img class="shop-card-logo" src="{{ shop.logo_url }}" alt="">{% endif %}
+      <h3>{{ shop.name }}</h3>
+    </a>
+    {% else %}
+    <p>Todavía no hay negocios públicos en esta categoría.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

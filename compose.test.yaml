@@ -1,0 +1,6 @@
+name: plaza-checks
+services:
+  tests:
+    build:
+      context: .
+      target: test

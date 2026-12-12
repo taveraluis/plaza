@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Cuenta | {{ bakery }}{% endblock %}
+{% block robots %}noindex{% endblock %}
+{% block content %}
+<section class="wrap">
+  <p class="eyebrow">Hola {{ user.username }}</p>
+  <h1>{% if user.is_platform_admin %}Mesa de la plataforma{% elif user.business_id %}{{ business.name if business else 'Negocio' }}{% else %}Tus pedidos{% endif %}</h1>
+
+  <section class="card">
+    <h2>Contraseña</h2>
+    <form data-json-form action="/api/auth/password" method="post">
+      <label>Contraseña actual <input type="password" name="current_password" required autocomplete="current-password"></label>
+      <label>Nueva contraseña <input type="password" name="new_password" required minlength="8" autocomplete="new-password"></label>
+      <label>Confirmar nueva contraseña <input type="password" name="new_password_confirm" required minlength="8" autocomplete="new-password"></label>
+      <button class="btn btn-small" type="submit">Cambiar contraseña</button>
+    </form>
+  </section>
+
+  {% if shops %}
+  <p class="muted">Carritos abiertos:
+    {% for s in shops %}
+    <a href="/shops/{{ s.slug }}/cart">{{ s.name }}</a>{% if not loop.last %} · {% endif %}
+    {% endfor %}
+  </p>
+  {% endif %}
+
+  {% if business %}
+  <section class="card">
+    <h2>Tu negocio (como comprador)</h2>
+    <p>Rol: {{ user.business_role|es }} · Contacto: {% if business.preferred_contact_type == 'other' %}Contacto: {{ business.preferred_contact_value }}{% else %}{{ business.preferred_contact_type|es }} · {{ business.preferred_contact_value }}{% endif %}</p>
+    <p>Catálogos y pedidos que te llegan están en <a href="/business">mi negocio</a>.</p>
+  </section>
+
+  <section>
+    <h2>Pedidos semanales (a otros negocios)</h2>
+    <ul>
+      {% for r in recurring %}
+      {% set q = recurring_quotes.get(r.id) %}
+      <li>
+        <strong>{{ r.name }}</strong> — {{ weekdays[r.weekday] }} → {{ r.seller_business.name if r.seller_business else ('negocio ' ~ r.selling_business_id) }}
+        {% if r.skip_next %}(se salta la siguiente){% endif %}
+        {% if not r.is_active %}(pausado){% endif %}
+        {% if q %}
+        <ul class="facts">
+          {% for line in q.items %}
+          <li>{{ line.name }} × {{ line.quantity }} · ${{ '%.2f'|format(line.unit_price|float) }} c/u · ${{ '%.2f'|format(line.line_total|float) }}{% if line.conflict %} ({{ line.conflict }}){% endif %}</li>
+          {% endfor %}
+        </ul>
+        <p>
+          Subtotal ${{ '%.2f'|format(q.subtotal|float) }}
+          {% if r.wants_shipping %} · envío ${{ '%.2f'|format(q.shipping_cost|float) }}{% endif %}
+          · <strong>precio estimado ${{ '%.2f'|format((q.total if q.ok else (q.subtotal + q.shipping_cost))|float) }}</strong>
+        </p>
+        <p class="muted">Precio según las tarifas actuales del vendedor.</p>
+        {% endif %}
+        <button class="text-btn" data-skip-recurring="{{ r.id }}">Saltar la siguiente</button>
+        <button class="text-btn" data-delete-recurring="{{ r.id }}">Borrar</button>
+      </li>
+      {% else %}
+      <li>Aún no hay pedidos semanales.</li>
+      {% endfor %}
+    </ul>
+    {% if not vendors %}
+    <p class="muted">No hay otros negocios con catálogo visible para armar un pedido semanal.</p>
+    {% endif %}
+    <form id="recurring-form">
+      <script type="application/json" id="recurring-vendors">{{ vendors | tojson }}</script>
+      <label>Nombre <input name="name" required placeholder="Charola de viernes"></label>
+      <label>Negocio vendedor
+        <select name="selling_business_id" id="recurring-vendor" required>
+          <option value="">Elige un negocio…</option>
+          {% for vendor in vendors %}
+          <option value="{{ vendor.id }}">{{ vendor.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Día
+        <select name="weekday">
+          {% for d in weekdays %}
+          <option value="{{ loop.index0 }}">{{ d }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="wants_shipping"> Incluir envío</label>
+      <p class="muted">{% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}</p>
+      <div class="recurring-add">
+        <label>Artículo
+          <select id="recurring-listing" disabled>
+            <option value="">Elige un negocio primero…</option>
+          </select>
+        </label>
+        <label>Cantidad
+          <input id="recurring-qty" type="number" min="1" value="1">
+        </label>
+        <button class="btn btn-small" type="button" id="recurring-add-item">Agregar artículo</button>
+      </div>
+      <ul id="recurring-items"><li class="muted">Todavía no hay artículos.</li></ul>
+      <p id="recurring-estimate" class="muted">Elige artículos para ver el precio estimado.</p>
+      <p class="error" data-error hidden></p>
+      <button class="btn btn-small" type="submit">Guardar pedido semanal</button>
+    </form>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>Encargos</h2>
+    {% for c in commissions %}
+    <article class="order-card">
+      #{{ c.id }} · artículo {{ c.listing_id }} · {{ c.status|es }}
+      {% if c.quoted_price %} · cotización ${{ '%.2f'|format(c.quoted_price|float) }}{% endif %}
+      <p>{{ c.brief }}</p>
+      {% if c.status == 'quoted' and c.buying_user_id == user.id %}
+      <button class="btn btn-small" data-accept-commission="{{ c.id }}">Aceptar cotización</button>
+      {% endif %}
+    </article>
+    {% else %}
+    <p class="muted">No hay solicitudes de encargo.</p>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <h2>Pedidos</h2>
+    <p class="muted">Los pedidos hechos y los que llegan a tu negocio están en una sola pantalla, con filtros por estado.</p>
+    <p><a class="btn btn-small" href="/orders">Ver pedidos</a></p>
+  </section>
+</section>
+{% endblock %}

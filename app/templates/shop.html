@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ shop.name }} | {{ bakery }}{% endblock %}
+{% block og_image_meta %}{% if shop.logo_url %}<meta property="og:image" content="{{ base_url }}{{ shop.logo_url }}">{% endif %}{% endblock %}
+{% block content %}
+<section class="wrap">
+  {% if shop.banner_url %}
+  <p class="shop-banner-wrap"><img class="shop-banner" src="{{ shop.banner_url }}" alt=""></p>
+  {% endif %}
+  <div class="shop-heading">
+    {% if shop.logo_url %}<img class="shop-logo" src="{{ shop.logo_url }}" alt="{{ shop.name }}">{% endif %}
+    <div>
+      <p class="eyebrow">{{ shop.category.name if shop.category else 'Negocio' }}</p>
+      <h1>{{ shop.name }}</h1>
+    </div>
+  </div>
+  <p>{{ shop.notes }}</p>
+  {% if shop.hours_text %}<p>Horario: {{ shop.hours_text }}</p>{% endif %}
+  {% if shop.pickup_note %}<p>{{ shop.pickup_note }}</p>{% endif %}
+  {% if shop.socials %}
+  <nav class="shop-socials" aria-label="Redes de {{ shop.name }}">
+    {% for s in shop.socials %}
+    <a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  <p class="muted">Envío ${{ '%.2f'|format(shop.shipping_flat_cost|float) }}. {% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}</p>
+  <p><a class="btn btn-small" href="/shops/{{ shop.slug }}/cart">Abrir el carrito de este negocio</a></p>
+  {% for catalog in catalogs %}
+  <section class="menu-block">
+    <header>
+      <h2><a href="/shops/{{ shop.slug }}/c/{{ catalog.slug }}">{{ catalog.name }}</a></h2>
+      <span class="pill">{{ catalog.visibility|es }}</span>
+      <p>{{ catalog.description }}</p>
+    </header>
+    <div class="product-grid">
+      {% for product in catalog.listings %}
+      <a class="product-card" href="/shops/{{ shop.slug }}/c/{{ catalog.slug }}/{{ product.slug }}">
+        {% if product.image_url %}<img src="{{ product.image_url }}" alt="" style="width:100%;border-radius:.8rem;">{% endif %}
+        <h3>{{ product.name }}</h3>
+        <p>{{ product.description }}</p>
+        <p class="price">${{ '%.2f'|format(product.unit_price|float) }}{% if product.min_order_qty > 1 %} · mín. {{ product.min_order_qty }}{% endif %}</p>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% else %}
+  <p>Este negocio no tiene nada visible para ti todavía.</p>
+  {% endfor %}
+  <details><summary>Compartir tienda con código QR</summary>
+  <figure class="shop-qr">
+    <img src="/shops/{{ shop.slug }}/qr.svg" width="160" height="160" alt="Código QR de {{ shop.name }}">
+    <figcaption class="muted">Imprime este código para que lo escaneen en el local.</figcaption>
+  </figure>
+  </details>
+</section>
+{% endblock %}
+{% block footer %}
+<footer class="site-footer">
+  <div class="wrap">
+    {% if shop.socials %}
+    <nav class="shop-socials" aria-label="Redes de {{ shop.name }}">
+      {% for s in shop.socials %}
+      <a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.label }}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    <p>{{ shop.name }} en {{ bakery }}</p>
+    <p class="muted">{{ sys.marketplace_tagline }}</p>
+  </div>
+</footer>
+{% endblock %}

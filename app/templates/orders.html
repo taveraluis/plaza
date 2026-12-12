@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Pedidos | {{ bakery }}{% endblock %}
+{% block robots %}noindex{% endblock %}
+{% block content %}
+<section class="wrap">
+  <h1>Pedidos</h1>
+  {% if request.query_params.get("checkout") == "return" %}
+  <p class="banner">Stripe enviará la confirmación del pago. Si sigue en curso, <a href="/orders?role=placed">actualiza tus pedidos</a>.</p>
+  {% endif %}
+  <p class="muted">Consulta lo que pediste y, si tienes un negocio, lo que te llega. Filtra por estado. {% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}</p>
+  {% for notice in notices %}
+  <p class="banner" data-notice="{{ notice.id }}">{{ notice.message }}
+    <button type="button" class="text-btn" data-dismiss-notice="{{ notice.id }}">Ocultar</button>
+  </p>
+  {% endfor %}
+
+  <div class="filters">
+    <div class="filter-row" role="group" aria-label="Tipo de pedido">
+      <a class="chip {% if role == 'placed' %}is-on{% endif %}" href="/orders?role=placed{% if status %}&status={{ status }}{% endif %}">Pedidos hechos</a>
+      {% if user.business_id or user.is_platform_admin %}
+      <a class="chip {% if role == 'received' %}is-on{% endif %}" href="/orders?role=received{% if status %}&status={{ status }}{% endif %}">Pedidos recibidos</a>
+      {% endif %}
+    </div>
+    <div class="filter-row" role="group" aria-label="Estado">
+      <a class="chip {% if not status %}is-on{% endif %}" href="/orders?role={{ role }}">Todos</a>
+      {% for s in statuses %}
+      <a class="chip {% if status == s %}is-on{% endif %}" href="/orders?role={{ role }}&status={{ s }}">{{ s|es }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <p class="directory-count">{{ orders|length }} {% if orders|length == 1 %}pedido{% else %}pedidos{% endif %}</p>
+
+  {% for order in orders %}
+  <article class="order-card" data-order="{{ order.id }}">
+    <header>
+      <strong>#{{ order.public_ref }}</strong>
+      <span class="pill">{{ order.status|es }}</span>
+      <span>${{ '%.2f'|format(order.total|float) }}</span>
+    </header>
+    <p class="muted">
+      {% if role == 'received' %}
+        Compra
+        {% if order.buying_business_name %}{{ order.buying_business_name }}{% else %}cliente #{{ order.buying_user_id }}{% endif %}
+      {% else %}
+        Vende
+        {% if order.selling_business_name %}
+          <a href="/shops/{{ order.selling_business_slug }}">{{ order.selling_business_name }}</a>
+        {% else %}
+          negocio {{ order.selling_business_id }}
+        {% endif %}
+      {% endif %}
+    </p>
+    <ul>
+      {% for item in order.items %}
+      <li>{{ item.quantity }} × {{ item.listing_name }} — ${{ '%.2f'|format(item.line_total|float) }}</li>
+      {% endfor %}
+    </ul>
+    <p class="muted">{% if order.contact_type == 'other' %}Contacto: {{ order.contact_value }}{% else %}{{ order.contact_type|es }} {{ order.contact_value }}{% endif %}{% if order.wants_shipping %} · envío ${{ '%.2f'|format(order.shipping_cost|float) }}{% endif %}</p>
+    {% if order.payment_status in ['paid','recorded'] %}
+    <strong>Pagado · {{ 'Stripe' if order.payment_status == 'paid' else 'Pago directo' }}</strong>
+    {% elif order.status != 'cancelled' %}
+    <p>{{ 'Pago en curso' if order.payment_status == 'checkout' else 'Pendiente de pago' }} · MXN</p>
+    {% if role == 'placed' and stripe_enabled and order.status in ['approved','ready'] and order.total > 0 %}
+    <button class="btn" data-payment="/api/payments/{{ order.id }}/checkout">{{ 'Continuar pago' if order.payment_status == 'checkout' else 'Pagar con Stripe' }}</button>
+    {% elif role == 'received' and order.status in ['approved','ready','fulfilled'] and order.payment_status == 'unpaid' %}
+    <button class="btn" data-payment="/api/payments/{{ order.id }}/collect">Registrar pago directo</button>
+    {% endif %}
+    {% endif %}
+
+    {% if role == 'placed' and order.status == 'pending' %}
+    <form class="inline" data-json-form action="/api/orders/{{ order.id }}" method="patch" data-order-items-form="{{ order.selling_business_id }}">
+      <label class="check"><input type="checkbox" name="wants_shipping" {% if order.wants_shipping %}checked{% endif %}> envío</label>
+      <input name="notes" value="{{ order.notes }}" placeholder="notas">
+      <div class="order-items-editor" data-shop-id="{{ order.selling_business_id }}" data-order-id="{{ order.id }}">
+        {% set current_items = {} %}
+        {% for item in order.items %}
+          {% set _ = current_items.update({item.listing_id: item.quantity}) %}
+        {% endfor %}
+        <div class="order-item-row" data-listing-id="">
+          <select class="item-select" required>
+            <option value="">Elige un artículo…</option>
+            {% for listing in shop_listings.get(order.selling_business_id, []) %}
+            <option value="{{ listing.id }}">{{ listing.name }} (mín. {{ listing.min_order_qty }})</option>
+            {% endfor %}
+          </select>
+          <input type="number" class="item-qty" min="1" value="1" placeholder="cant." required>
+          <button type="button" class="text-btn order-item-remove" {% if order.items|length <= 1 %}disabled{% endif %}>Quitar</button>
+        </div>
+        <button type="button" class="text-btn order-item-add" data-shop-id="{{ order.selling_business_id }}">+ Agregar artículo</button>
+      </div>
+      <input type="hidden" name="lines" class="order-lines-input" value="{% for item in order.items %}{{ item.listing_id }}:{{ item.quantity }}{% if not loop.last %},{% endif %}{% endfor %}">
+      <button class="btn btn-small" type="submit">Guardar pedido</button>
+    </form>
+    <p>
+      <button class="text-btn" data-cancel-order="{{ order.id }}">Cancelar</button>
+      <button class="text-btn" data-delete-order="{{ order.id }}">Borrar</button>
+    </p>
+    {% endif %}
+
+    {% if role == 'received' %}
+    <form class="inline" data-json-form action="/api/orders/{{ order.id }}" method="patch">
+      <select name="status">
+        {% for s in statuses %}
+        <option value="{{ s }}" {% if order.status==s %}selected{% endif %}>{{ s|es }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-small" type="submit">Actualizar estado</button>
+    </form>
+    {% endif %}
+  </article>
+  {% else %}
+  <p class="empty">No hay pedidos con ese filtro.</p>
+  {% endfor %}
+</section>
+<script id="order-items-data" type="application/json">{{ orders_json | tojson }}</script>
+{% for sid, listings in shop_listings.items() %}
+<script id="shop-listings-{{ sid }}" type="application/json">{{ listings | tojson }}</script>
+{% endfor %}
+{% endblock %}

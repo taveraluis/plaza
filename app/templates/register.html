@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Registrarse | {{ bakery }}{% endblock %}
+{% block robots %}noindex{% endblock %}
+{% block content %}
+<section class="wrap narrow">
+  <h1>Crear cuenta</h1>
+  {% if first %}
+  <p class="banner">Nadie se ha registrado todavía. Esta primera cuenta será la administradora de la plataforma y podrá dar de alta negocios junto con su primer administrador.</p>
+  {% endif %}
+  <p>Crear un usuario es necesario para hacer pedidos.</p>
+  <form data-auth-form action="/api/auth/register">
+    <label>Usuario <input name="username" required minlength="3" autocomplete="username"></label>
+    <label>Contraseña <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+    <label>Cómo te contactamos
+      <select name="preferred_contact_type">
+        <option value="">Lo indico al pedir</option>
+        {% for value, label in contact_options %}
+        <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Dato de contacto <input name="preferred_contact_value" placeholder="Número o correo"></label>
+    <p class="error" data-error hidden></p>
+    <button class="btn" type="submit">Registrarse</button>
+  </form>
+</section>
+{% endblock %}

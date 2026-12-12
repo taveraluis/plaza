@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: plaza
+      POSTGRES_DB: plaza
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plaza -d plaza"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
+  app:
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  pgdata:

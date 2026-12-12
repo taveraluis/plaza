@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Admin | {{ bakery }}{% endblock %}
+{% block robots %}noindex,nofollow{% endblock %}
+{% block content %}
+<section class="wrap admin">
+  <h1>Administración de la plataforma</h1>
+  <p>Da de alta cada vendedor junto con su primer administrador. Después cada negocio maneja sus catálogos.</p>
+
+  <section class="card">
+    <h2>Textos del mercado</h2>
+    <form data-json-form action="/api/admin/settings" method="patch">
+      <label>Lema <input name="marketplace_tagline" value="{{ sys.marketplace_tagline }}"></label>
+      <label>Título SEO <input name="seo_title" value="{{ sys.seo_title }}"></label>
+      <label>Descripción SEO <textarea name="seo_description" rows="2">{{ sys.seo_description }}</textarea></label>
+      <button class="btn btn-small" type="submit">Guardar textos</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Usuarios</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Usuario</th><th>Plataforma</th><th>Activo</th><th>Negocio</th><th>Rol</th><th></th></tr></thead>
+      <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.username }}</td>
+        <td>{{ u.is_platform_admin }}</td>
+        <td>{{ u.is_active }}</td>
+        <td>{{ u.business_id or '—' }}</td>
+        <td>{{ u.business_role|es or '—' }}</td>
+        <td>
+          <form class="inline" data-json-form action="/api/admin/users/{{ u.id }}" method="patch">
+            <input name="username" value="{{ u.username }}">
+            <input name="password" type="password" placeholder="nueva contraseña">
+            <label class="check"><input type="checkbox" name="is_platform_admin" {% if u.is_platform_admin %}checked{% endif %}> plataforma</label>
+            <label class="check"><input type="checkbox" name="is_active" {% if u.is_active %}checked{% endif %}> activo</label>
+            <input name="business_id" type="number" placeholder="id negocio" value="{{ u.business_id or '' }}">
+            <input name="business_role" value="{{ u.business_role or '' }}" placeholder="admin|manager">
+            <button class="btn btn-small" type="submit">Guardar</button>
+          </form>
+          {% if u.id != user.id %}
+          <button class="text-btn" data-delete="/api/admin/users/{{ u.id }}">Borrar</button>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Registrar negocio + primer administrador</h2>
+    <form data-json-form action="/api/admin/businesses" method="post">
+      <label>Nombre <input name="name" required></label>
+      <label>Categoría
+        <select name="category_id">
+          {% for c in categories %}
+          <option value="{{ c.id }}">{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Correo <input name="email" type="email" required></label>
+      <label>Tipo de contacto
+        <select name="preferred_contact_type">
+          {% for value, label in contact_options %}
+          <option value="{{ value }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Dato de contacto <input name="preferred_contact_value" required></label>
+      <label>Notas <input name="notes"></label>
+      <label>Usuario administrador <input name="admin_username" required></label>
+      <label>Contraseña administrador <input name="admin_password" type="password" required minlength="8"></label>
+      <button class="btn" type="submit">Crear negocio</button>
+    </form>
+    {% for b in businesses %}
+    <article class="card">
+      <h3>{{ b.name }} (id {{ b.id }} / {{ b.slug }})</h3>
+      <p class="muted">{{ b.email }} · compradores {{ b.restricted_buyer_ids|join(', ') or 'ninguno' }} · {% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}</p>
+      <form class="inline" data-json-form action="/api/admin/businesses/{{ b.id }}" method="patch">
+        <input name="name" value="{{ b.name }}">
+        <input name="email" type="email" value="{{ b.email }}">
+        <input name="preferred_contact_type" value="{{ b.preferred_contact_type }}">
+        <input name="preferred_contact_value" value="{{ b.preferred_contact_value }}">
+        <input name="notes" value="{{ b.notes }}">
+        <button class="btn btn-small" type="submit">Guardar negocio</button>
+      </form>
+      <button class="text-btn" data-delete="/api/admin/businesses/{{ b.id }}">Borrar</button>
+    </article>
+    {% endfor %}
+  </section>
+
+  <section>
+    <h2>Pedidos</h2>
+    {% for order in orders %}
+    <article class="order-card">
+      #{{ order.public_ref }} · vendedor {{ order.selling_business_id }} · {{ order.status|es }} · ${{ '%.2f'|format(order.total|float) }} · {% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}
+      <form class="inline" data-json-form action="/api/orders/{{ order.id }}" method="patch">
+        <select name="status">
+          {% for s in ['pending','approved','ready','fulfilled','cancelled'] %}
+          <option value="{{ s }}" {% if order.status==s %}selected{% endif %}>{{ s|es }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-small" type="submit">Actualizar estado</button>
+      </form>
+    </article>
+    {% endfor %}
+  </section>
+</section>
+{% endblock %}

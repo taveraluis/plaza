@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="wrap plaza-home">
+  <section class="city">
+    <img src="/static/media/city0.jpg" alt="" fetchpriority="high">
+    <div>
+      <h1>Hecho en<br><em>Tijuana.</em></h1>
+      <p>Descubre y compra directo a los negocios de tu ciudad.</p>
+      <form action="/#negocios" role="search">
+        <span aria-hidden="true">{{ icon('search') }}</span>
+        <input type="search" name="q" value="{{ query }}" placeholder="Buscar negocios" aria-label="Buscar negocios">
+        {% if active_category %}<input type="hidden" name="category" value="{{ active_category }}">{% endif %}
+        {% if free_only %}<input type="hidden" name="free" value="1">{% endif %}
+        <button aria-label="Buscar">{{ icon('arrow') }}</button>
+      </form>
+    </div>
+  </section>
+  <section id="negocios">
+    <div class="market-head">
+      <h2>Negocios locales</h2>
+      <a class="delivery {{ 'selected' if free_only }}" href="{{ directory_href(active_category, not free_only, query) }}">
+        {{ icon('truck') }} Envío gratis <span></span>
+      </a>
+    </div>
+    <div class="categories">
+      <a class="{{ 'selected' if not active_category }}" href="{{ directory_href('', free_only, query) }}">{{ icon('all') }} Todos</a>
+      {% for category in categories|sort(attribute='id') %}
+      <a class="{{ 'selected' if active_category == category.slug }}" href="{{ directory_href(category.slug, free_only, query) }}">{{ icon(category.slug) }} {{ category.name }}</a>
+      {% endfor %}
+    </div>
+    {% if query %}<p>Resultados para «{{ query }}» · <a href="{{ directory_href(active_category, free_only) }}">Limpiar búsqueda</a></p>{% endif %}
+    <div class="vendors">
+      {% for shop in shops %}
+      <a class="vendor" href="/shops/{{ shop.slug }}">
+        <div class="cover">
+          {% if shop.banner_url or shop.logo_url %}
+          <img src="{{ shop.banner_url or shop.logo_url }}" alt="">
+          {% else %}<b>{{ shop.name[:1] }}</b>{% endif %}
+          <span>{{ shop.category.name }}</span>
+        </div>
+        <h3>{{ shop.name }} {{ icon('diagonal') }}</h3>
+        <div class="freight">{{ icon('truck') }}
+          {% if not shop.category.physical_ship %}Servicio local{% elif shop.shipping_flat_cost|float == 0 %}Envío gratis{% else %}Envío ${{ '%g'|format(shop.shipping_flat_cost|float) }} MXN{% endif %}
+        </div>
+      </a>
+      {% else %}
+      <p class="empty">Ningún negocio coincide con tu búsqueda. <a href="/#negocios">Ver todos</a></p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

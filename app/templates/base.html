@@ -1,0 +1,92 @@
+{% macro icon(name) -%}
+{% set paths = {
+'search':'M17 17l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+'arrow':'M3 12h18m-7-7 7 7-7 7',
+'diagonal':'M5 19 19 5M6 5h13v13',
+'truck':'M2 17V5h13v12H9m6-9h4l3 5v4h-2M2 17h2m5 1a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m11 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+'all':'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+'food':'M3 2v6q0 3 3 3t3-3V2M6 2v20M19 22V2q-6 4-5 12h5',
+'manual-crafts':'M3 4h15v9a7 7 0 0 1-7 7h-1a7 7 0 0 1-7-7zM18 6h1a4 4 0 1 1-1 8M2 22h17',
+'art':'M12 2a10 10 0 1 0 0 20q3 0 2-3t3-3q5 0 5-5a10 10 0 0 0-10-9zM7 10h.8M11 6h.8M16 8h.8M6 15h.8',
+'services':'M12 2q0 10 10 10-10 0-10 10 0-10-10-10 10 0 10-10zM20 2v5m-2.5-2.5h5',
+'pin':'M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+'user':'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0'
+} %}
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ paths[name] }}"/></svg>
+{%- endmacro %}
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ sys.seo_title }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ sys.seo_description }}{% endblock %}">
+  <link rel="canonical" href="{% block canonical %}{{ base_url }}{{ request.url.path }}{% endblock %}">
+  <meta property="og:site_name" content="{{ bakery }}">
+  <meta property="og:title" content="{% block og_title %}{{ sys.seo_title }}{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}{{ sys.seo_description }}{% endblock %}">
+  <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+  <meta property="og:url" content="{{ base_url }}{{ request.url.path }}">
+  <meta property="og:locale" content="es_MX">
+  {% block og_image_meta %}{% endblock %}
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{% block twitter_title %}{{ sys.seo_title }}{% endblock %}">
+  <meta name="twitter:description" content="{% block twitter_description %}{{ sys.seo_description }}{% endblock %}">
+  <meta name="theme-color" content="#fffaf1">
+  <meta name="robots" content="{% block robots %}index,follow{% endblock %}">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/style.css?v=8">
+  {% block jsonld %}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": {{ bakery | tojson }},
+    "description": {{ sys.seo_description | tojson }},
+    "url": "{{ base_url }}/"
+  }
+  </script>
+  {% endblock %}
+</head>
+<body {% if user %}data-user="1"{% endif %}>
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="logo" href="/"><img src="/static/favicon.svg" width="38" height="38" alt=""> {{ bakery }}</a>
+      <nav aria-label="Principal">
+        {% if request.url.path != '/' %}<a href="/#negocios">Negocios</a>{% else %}<span class="locale">{{ icon('pin') }} Tijuana, B.C.</span>{% endif %}
+        {% if shop %}
+          <a href="/shops/{{ shop.slug }}/cart">Carrito <span data-cart-count data-shop-id="{{ shop.id }}"></span></a>
+        {% endif %}
+        {% if user %}
+          <a href="/orders">Pedidos</a>
+          <a href="/account">Cuenta</a>
+          {% if user.business_id %}<a href="/business">Mi negocio</a>{% endif %}
+          {% if user.is_platform_admin %}<a href="/admin">Admin</a>{% endif %}
+          <button type="button" class="text-btn" data-logout>Salir</button>
+        {% else %}
+          <a class="enter" href="/login">{{ icon('user') }} Entrar</a>
+          <a class="btn btn-small" href="/register">Crear cuenta</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+  {% block footer %}
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <p class="footer-name">{{ bakery }}</p>
+          <p>{{ sys.marketplace_tagline }}</p>
+        </div>
+        <p class="muted">Cada negocio tiene su propio carrito y envío. {% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}</p>
+      </div>
+    </div>
+  </footer>
+  {% endblock %}
+  <script src="/static/js/app.js?v=8" defer></script>
+</body>
+</html>

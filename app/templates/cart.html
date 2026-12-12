@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Carrito · {{ shop.name }} | {{ bakery }}{% endblock %}
+{% block robots %}noindex{% endblock %}
+{% block content %}
+<section class="wrap">
+  <p class="eyebrow"><a href="/shops/{{ shop.slug }}">{{ shop.name }}</a></p>
+  <h1>Carrito de {{ shop.name }}</h1>
+  <p class="muted">Este carrito es solo de este negocio. Los demás tienen el suyo.</p>
+  <div id="cart-root" data-shop-id="{{ shop.id }}">Cargando…</div>
+  {% if user %}
+  <form id="checkout-form" class="checkout" data-shop-id="{{ shop.id }}">
+    {% if shop.category and shop.category.physical_ship %}
+    <label class="check"><input type="checkbox" name="wants_shipping"> Enviar el pedido (fijo ${{ '%.2f'|format(shop.shipping_flat_cost|float) }})</label>
+    {% endif %}
+    <p class="muted">{% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}</p>
+    {% if shop.category.booking %}<label>Horario de la cita <input type="datetime-local" name="scheduled_at"></label>{% endif %}
+    {% if not user.business_id %}
+    <label>Cómo te contactamos
+      <select name="contact_type" required>
+        {% if not user.preferred_contact_type %}
+        <option value="">Elige…</option>
+        {% endif %}
+        {% for value, label in contact_options %}
+        <option value="{{ value }}" {% if user.preferred_contact_type == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Dato de contacto
+      <input name="contact_value" required value="{{ user.preferred_contact_value or '' }}">
+    </label>
+    {% else %}
+    <p class="muted">Este pedido se hace como {{ user.business.name if user.business else 'tu negocio' }}, con el contacto del negocio. {% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}</p>
+    {% endif %}
+    <label>Notas <textarea name="notes" rows="2"></textarea></label>
+    <p class="error" data-error hidden></p>
+    <button class="btn" type="submit">Enviar pedido</button>
+  </form>
+  {% else %}
+  <p><a href="/login?cart={{ shop.slug }}">Entra</a> o <a href="/register?cart={{ shop.slug }}">regístrate</a> para enviar el pedido. Sin cuenta puedes armar el carrito.</p>
+  {% endif %}
+</section>
+{% endblock %}

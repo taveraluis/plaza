@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.sqlite
+.pytest_cache/
+app/static/uploads/
+.DS_Store
+
+/admin-login.txt

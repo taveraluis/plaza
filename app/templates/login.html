@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Entrar | {{ bakery }}{% endblock %}
+{% block robots %}noindex{% endblock %}
+{% block content %}
+<section class="wrap narrow">
+  <h1>Iniciar sesión</h1>
+  <form data-auth-form action="/api/auth/login">
+    <label>Usuario <input name="username" required autocomplete="username"></label>
+    <label>Contraseña <input type="password" name="password" required autocomplete="current-password"></label>
+    <p class="error" data-error hidden></p>
+    <button class="btn" type="submit">Entrar</button>
+  </form>
+  <p>¿Primera vez? <a href="/register">Crea una cuenta de cliente</a>. El personal de un negocio lo da de alta la plataforma o un administrador del negocio.</p>
+</section>
+{% endblock %}

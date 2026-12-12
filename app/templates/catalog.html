@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ catalog.name }} | {{ shop.name }}{% endblock %}
+{% block description %}{{ catalog.seo_description or catalog.description }}{% endblock %}
+{% block content %}
+<section class="wrap">
+  <p class="eyebrow"><a href="/shops/{{ shop.slug }}">{{ shop.name }}</a></p>
+  <h1>{{ catalog.name }}</h1>
+  <span class="pill">{{ catalog.visibility|es }}</span>
+  <p>{{ catalog.description }}</p>
+  <div class="product-grid">
+    {% for product in catalog.listings %}
+    <article class="product-card">
+      {% if product.image_url %}<img src="{{ product.image_url }}" alt="" style="width:100%;border-radius:.8rem;">{% endif %}
+      <h3><a href="/shops/{{ shop.slug }}/c/{{ catalog.slug }}/{{ product.slug }}">{{ product.name }}</a></h3>
+      <p>{{ product.description }}</p>
+      <p class="price">${{ '%.2f'|format(product.unit_price|float) }}{% if product.min_order_qty > 1 %} · mín. {{ product.min_order_qty }}{% endif %}</p>
+      {% if product.kind != 'commission' %}
+      <button class="btn btn-small" data-add data-shop="{{ shop.id }}" data-id="{{ product.id }}" data-name="{{ product.name }}" data-min="{{ product.min_order_qty }}">Agregar {{ product.min_order_qty }}</button>
+      {% endif %}
+    </article>
+    {% else %}
+    <p>Este catálogo está vacío.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

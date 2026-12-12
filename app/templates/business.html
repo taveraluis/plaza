@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Mi negocio | {{ bakery }}{% endblock %}
+{% block robots %}noindex{% endblock %}
+{% block content %}
+<section class="wrap admin">
+  <h1>{{ business.name }}</h1>
+  <p>Eres {{ user.business_role|es }}. Administradores y encargados editan catálogos y pedidos. Solo los administradores cambian el envío y la lista de compradores restringidos. {% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}</p>
+
+  <section class="card">
+    <h2>Apariencia de la tienda</h2>
+    <p class="muted">El logo y el banner aparecen en la página de tu negocio. Las redes salen en el pie de esa misma página.</p>
+    {% if business.logo_url %}<p><img class="shop-logo" src="{{ business.logo_url }}" alt="Logo actual"></p>{% endif %}
+    <form class="inline" data-upload action="/api/business/logo">
+      <label>Logo <input type="file" name="file" accept="image/*" required></label>
+      <button class="btn btn-small" type="submit">{% if business.logo_url %}Cambiar logo{% else %}Subir logo{% endif %}</button>
+    </form>
+    {% if business.banner_url %}<p><img class="shop-banner" src="{{ business.banner_url }}" alt="Banner actual"></p>{% endif %}
+    <form class="inline" data-upload action="/api/business/banner">
+      <label>Banner <input type="file" name="file" accept="image/*" required></label>
+      <button class="btn btn-small" type="submit">{% if business.banner_url %}Cambiar banner{% else %}Subir banner{% endif %}</button>
+    </form>
+    <form data-json-form action="/api/business/profile" method="patch">
+      <label>Presentación <textarea name="notes" rows="3">{{ business.notes }}</textarea></label>
+      <label>Horario <input name="hours_text" value="{{ business.hours_text or '' }}" placeholder="Lunes a sábado, 8 a 2"></label>
+      <label>Nota de recogida <input name="pickup_note" value="{{ business.pickup_note or '' }}" placeholder="Recoger en el local"></label>
+      {% for key, label in social_networks %}
+      <label>{{ label }} <input name="{{ key }}" value="{{ business|attr(key) or '' }}" placeholder="{% if key == 'whatsapp_url' %}https://… o teléfono{% else %}https://…{% endif %}"></label>
+      {% endfor %}
+      <button class="btn btn-small" type="submit">Guardar página</button>
+    </form>
+    <figure class="shop-qr">
+      <img src="/shops/{{ business.slug }}/qr.svg" width="160" height="160" alt="Código QR de {{ business.name }}">
+      <figcaption class="muted">Imprime este código para que lo escaneen en el local.</figcaption>
+    </figure>
+  </section>
+
+  {% if is_shop_admin %}
+  <section class="card">
+    <h2>Envío</h2>
+    <p class="muted">{% if stripe_enabled %}Puedes pagar con Stripe en Pedidos cuando el negocio apruebe tu pedido.{% else %}Los pagos se hacen directamente con el negocio.{% endif %}</p>
+    <form data-json-form action="/api/business/me" method="patch">
+      <label>Costo fijo de envío <input name="shipping_flat_cost" type="number" step="0.01" value="{{ business.shipping_flat_cost }}"></label>
+      <button class="btn btn-small" type="submit">Guardar envío</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Compradores de catálogos restringidos</h2>
+    <p class="muted">Esta lista vale para todos los catálogos restringidos de tu negocio.</p>
+    <form data-json-form action="/api/business/allowlist" method="put">
+      <label>Ids de negocios compradores (coma)
+        <input name="restricted_buyer_ids" value="{{ business.restricted_buyer_ids|join(',') }}">
+      </label>
+      <button class="btn btn-small" type="submit">Guardar lista</button>
+    </form>
+    <p class="muted">Otros negocios:
+      {% for o in others %}{{ o.name }} ({{ o.id }}){% if not loop.last %}, {% endif %}{% endfor %}
+    </p>
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>Personal</h2>
+    <ul>
+      {% for s in staff %}
+      <li>{{ s.username }} · {{ s.business_role|es }} {% if not s.is_active %}(inactivo){% endif %}
+        {% if is_shop_admin and s.id != user.id and s.is_active and s.business_role == 'manager' %}
+        <button class="text-btn" data-promote="{{ s.id }}">Subir a administrador</button>
+        <button class="text-btn" data-delete="/api/business/users/{{ s.id }}">Borrar encargado</button>
+        {% endif %}
+        {% if is_shop_admin and s.id == user.id %}
+        <button class="text-btn" data-demote-self="{{ s.id }}">Bajarme a encargado</button>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <form data-json-form action="/api/business/users" method="post">
+      <label>Usuario <input name="username" required minlength="3"></label>
+      <label>Contraseña <input type="password" name="password" required minlength="8"></label>
+      <input type="hidden" name="business_role" value="manager">
+      <button class="btn btn-small" type="submit">Agregar encargado</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Catálogos</h2>
+    <form data-json-form action="/api/business/catalogs" method="post">
+      <label>Nombre <input name="name" required></label>
+      <label>Visibilidad
+        <select name="visibility">
+          <option value="public">público</option>
+          <option value="restricted">restringido</option>
+          <option value="private">privado</option>
+        </select>
+      </label>
+      <label>Descripción <input name="description"></label>
+      <button class="btn btn-small" type="submit">Agregar catálogo</button>
+    </form>
+    {% for catalog in catalogs %}
+    <article class="card">
+      <h3>{{ catalog.name }} ({{ catalog.visibility|es }})</h3>
+      <form class="inline" data-json-form action="/api/business/catalogs/{{ catalog.id }}" method="patch">
+        <input name="name" value="{{ catalog.name }}">
+        <select name="visibility">
+          {% for v in ['public','restricted','private'] %}
+          <option value="{{ v }}" {% if catalog.visibility==v %}selected{% endif %}>{{ v|es }}</option>
+          {% endfor %}
+        </select>
+        <label class="check"><input type="checkbox" name="is_active" {% if catalog.is_active %}checked{% endif %}> activo</label>
+        <button class="btn btn-small" type="submit">Guardar catálogo</button>
+      </form>
+      <ul>
+        {% for p in catalog.listings %}
+        <li>{{ p.name }} ${{ '%.2f'|format(p.unit_price|float) }} · {{ p.kind|es }}
+          {% if p.image_url %}<img src="{{ p.image_url }}" alt="" width="48">{% endif %}
+          <form class="inline" data-json-form action="/api/business/listings/{{ p.id }}" method="patch">
+            <input type="hidden" name="catalog_id" value="{{ catalog.id }}">
+            <input name="name" value="{{ p.name }}">
+            <input name="unit_price" type="number" step="0.01" value="{{ p.unit_price }}">
+            {% if business.category.min_qty_pricing %}
+            <input name="min_order_qty" type="number" value="{{ p.min_order_qty }}">
+            <input name="preferential_after_qty" type="number" value="{{ p.preferential_after_qty or '' }}" placeholder="precio desde">
+            <input name="preferential_unit_price" type="number" step="0.01" value="{{ p.preferential_unit_price or '' }}" placeholder="precio preferente">
+            {% endif %}
+            {% if business.category.inventory %}
+            <input name="stock" type="number" value="{{ p.stock if p.stock is not none else '' }}" placeholder="existencia">
+            {% endif %}
+            {% if business.category.booking %}
+            <input name="duration_minutes" type="number" value="{{ p.duration_minutes or '' }}" placeholder="minutos">
+            {% endif %}
+            <select name="kind">
+              {% for kind in allowed_kinds %}
+              <option value="{{ kind }}" {% if p.kind == kind %}selected{% endif %}>{{ kind|es }}</option>
+              {% endfor %}
+            </select>
+            <label class="check"><input type="checkbox" name="is_active" {% if p.is_active %}checked{% endif %}> activo</label>
+            <button class="btn btn-small" type="submit">Guardar</button>
+          </form>
+          {% if business.category.variants %}
+          <ul class="facts">
+            {% for v in p.variants %}
+            <li>{{ v.name }}{% if v.sku %} · {{ v.sku }}{% endif %}{% if v.stock is not none %} · {{ v.stock }}{% endif %}
+              <button class="text-btn" data-delete="/api/business/variants/{{ v.id }}">Quitar variante</button>
+            </li>
+            {% endfor %}
+          </ul>
+          <form class="inline" data-json-form action="/api/business/listings/{{ p.id }}/variants" method="post">
+            <input name="name" placeholder="Variante" required>
+            <input name="sku" placeholder="SKU">
+            <input name="stock" type="number" placeholder="existencia">
+            <button class="btn btn-small" type="submit">Agregar variante</button>
+          </form>
+          {% endif %}
+          <form class="inline" data-upload action="/api/business/listings/{{ p.id }}/photo">
+            <input type="file" name="file" accept="image/*" required>
+            <button class="btn btn-small" type="submit">{% if p.image_url %}Cambiar imagen{% else %}Subir imagen{% endif %}</button>
+          </form>
+          <button class="text-btn" data-delete="/api/business/listings/{{ p.id }}">Borrar</button>
+        </li>
+        {% endfor %}
+      </ul>
+      <form class="listing-create" data-json-form action="/api/business/listings" method="post">
+        <input type="hidden" name="catalog_id" value="{{ catalog.id }}">
+        <p class="muted">Nuevo artículo en este catálogo. La foto se agrega después de guardarlo.</p>
+        <label>Nombre
+          <input name="name" required placeholder="Ej. Croissant de mantequilla">
+          <span class="hint">Así aparece en la vitrina y en el carrito.</span>
+        </label>
+        <label>Precio unitario
+          <input name="unit_price" type="number" step="0.01" min="0" required placeholder="0.00">
+          <span class="hint">Precio por unidad antes de descuentos por volumen.</span>
+        </label>
+        {% if business.category.min_qty_pricing %}
+        <label>Cantidad mínima
+          <input name="min_order_qty" type="number" min="1" value="1">
+          <span class="hint">Cuántas unidades pide el cliente como mínimo en un pedido.</span>
+        </label>
+        {% endif %}
+        <label>Tipo
+          <select name="kind">
+            {% for kind in allowed_kinds %}
+            <option value="{{ kind }}">{{ kind|es }}</option>
+            {% endfor %}
+          </select>
+          <span class="hint">
+            {% if 'physical' in allowed_kinds %}Físico: producto que se envía o recoge. {% endif %}
+            {% if 'digital' in allowed_kinds %}Digital: archivo o entrega en línea. {% endif %}
+            {% if 'appointment' in allowed_kinds %}Cita: pide un horario. {% endif %}
+            {% if 'commission' in allowed_kinds %}Encargo: el cliente escribe una solicitud y tú cotizas.{% endif %}
+          </span>
+        </label>
+        <button class="btn btn-small" type="submit">Agregar artículo</button>
+      </form>
+    </article>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <h2>Pedidos del negocio</h2>
+    <p class="muted">Aprueba, entrega o cobra desde la vista de pedidos recibidos.</p>
+    <p><a class="btn btn-small" href="/orders?role=received">Ver pedidos recibidos</a></p>
+  </section>
+
+  <section>
+    <h2>Solicitudes de encargo</h2>
+    {% for c in commissions %}
+    <article class="order-card">
+      #{{ c.id }} · {{ c.status|es }} · {{ c.brief }}
+      {% if c.status == 'requested' or c.status == 'quoted' %}
+      <form class="inline" data-json-form action="/api/commissions/{{ c.id }}" method="patch">
+        <input name="quoted_price" type="number" step="0.01" value="{{ c.quoted_price or '' }}" required>
+        <input type="hidden" name="status" value="quoted">
+        <button class="btn btn-small" type="submit">Enviar cotización</button>
+      </form>
+      {% endif %}
+    </article>
+    {% else %}
+    <p class="muted">Ninguna.</p>
+    {% endfor %}
+  </section>
+</section>
+{% endblock %}
