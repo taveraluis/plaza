@@ -22,6 +22,7 @@ from app.routers import (
 )
 from app.schema_setup import ensure_schema
 from app.seed import seed_if_empty
+from app.services.delivery import process_jobs
 from app.services.recurring import process_due_recurring
 
 tags_metadata = [
@@ -51,6 +52,7 @@ async def lifespan(_: FastAPI):
         db.close()
     scheduler = BackgroundScheduler(timezone=get_settings().timezone)
     scheduler.add_job(run_recurring_job, "interval", minutes=15, id="recurring")
+    scheduler.add_job(process_jobs, "interval", seconds=4, id="push", coalesce=True)
     scheduler.start()
     run_recurring_job()
     yield

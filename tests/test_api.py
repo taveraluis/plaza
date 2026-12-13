@@ -547,10 +547,10 @@ def test_directory_search_share_qr_and_push_auth(client):
     register_admin(client)
     saved = client.put(
         "/api/notifications/subscription",
-        json={"endpoint": "https://push.example/a", "keys": {"p256dh": "k", "auth": "a"}},
+        json={"endpoint": "https://web.push.apple.com/a", "keys": {"p256dh": "k", "auth": "a"}},
     )
     assert saved.status_code == 200
-    client.post("/api/auth/logout")
+    client.cookies.clear()  # Test a second browser without revoking the first.
     client.post(
         "/api/auth/register",
         json={
@@ -560,9 +560,9 @@ def test_directory_search_share_qr_and_push_auth(client):
             "preferred_contact_value": "555-0101",
         },
     )
-    stolen = client.delete("/api/notifications/subscription", params={"endpoint": "https://push.example/a"})
+    stolen = client.delete("/api/notifications/subscription", params={"endpoint": "https://web.push.apple.com/a"})
     assert stolen.status_code == 404
     client.post("/api/auth/logout")
     client.post("/api/auth/login", json={"username": "baker", "password": "password1"})
-    gone = client.delete("/api/notifications/subscription", params={"endpoint": "https://push.example/a"})
+    gone = client.delete("/api/notifications/subscription", params={"endpoint": "https://web.push.apple.com/a"})
     assert gone.status_code == 200

@@ -2,37 +2,101 @@
 {% block title %}Cuenta | {{ bakery }}{% endblock %}
 {% block robots %}noindex{% endblock %}
 {% block content %}
-<section class="wrap">
-  <p class="eyebrow">Hola {{ user.username }}</p>
-  <h1>{% if user.is_platform_admin %}Mesa de la plataforma{% elif user.business_id %}{{ business.name if business else 'Negocio' }}{% else %}Tus pedidos{% endif %}</h1>
-
-  <section class="card">
-    <h2>Contraseña</h2>
-    <form data-json-form action="/api/auth/password" method="post">
-      <label>Contraseña actual <input type="password" name="current_password" required autocomplete="current-password"></label>
-      <label>Nueva contraseña <input type="password" name="new_password" required minlength="8" autocomplete="new-password"></label>
-      <label>Confirmar nueva contraseña <input type="password" name="new_password_confirm" required minlength="8" autocomplete="new-password"></label>
-      <button class="btn btn-small" type="submit">Cambiar contraseña</button>
-    </form>
-  </section>
-
-  {% if shops %}
-  <p class="muted">Carritos abiertos:
-    {% for s in shops %}
-    <a href="/shops/{{ s.slug }}/cart">{{ s.name }}</a>{% if not loop.last %} · {% endif %}
+<section class="wrap profile">
+  <aside>
+    <div class="identity">
+      <p class="eyebrow">Mi cuenta</p>
+      <h1>{{ user.username }}</h1>
+      <strong>{% if business %}{{ business.name }} · {{ user.business_role|es }}{% elif user.is_platform_admin %}Administración de Plaza{% else %}Cliente{% endif %}</strong>
+    </div>
+    <div class="shortcuts">
+      <a href="/orders?role=placed">Mis pedidos {{ icon("arrow") }}</a>
+      {% if business %}
+      <a href="/orders?role=received">Pedidos recibidos {{ icon("arrow") }}</a>
+      <a href="/business">Mi negocio {{ icon("arrow") }}</a>
+      <a href="#semanales">Pedidos semanales {{ icon("arrow") }}</a>
+      {% endif %}
+      <a href="/notifications">Notificaciones {% if unread %}({{ unread }}){% endif %} {{ icon("bell") }}</a>
+      <a href="#encargos">Encargos ({{ commissions|length }}) {{ icon("arrow") }}</a>
+      {% for s in shops %}
+      <a hidden data-open-cart="{{ s.id }}" href="/shops/{{ s.slug }}/cart">Carrito · {{ s.name }} {{ icon("arrow") }}</a>
+      {% endfor %}
+    </div>
+  </aside>
+  <div class="settings">
+    <section class="card" id="avisos">
+      <div class="pair"><h2>Avisos</h2><a href="/notifications">Ver historial</a></div>
+      <div class="push-box">
+        <strong>En este dispositivo</strong>
+        <p id="push-status" role="status">Comprobando permisos…</p>
+        <button type="button" class="btn btn-small" data-key="{{ push_key }}" data-device="{{ current_device.id if current_device else '' }}" id="push-toggle" hidden>Activar avisos</button>
+        <details id="install-tips">
+          <summary>Instalar Plaza en tu teléfono</summary>
+          <p><b>iPhone o iPad</b> · En Safari, toca Compartir y elige Agregar a inicio. Abre Plaza desde el ícono, entra a tu cuenta y activa los avisos.</p>
+          <p><b>Android</b> · En Chrome, abre el menú ⋮ y elige Instalar aplicación o Agregar a la pantalla principal.</p>
+        </details>
+      </div>
+      <h3>Qué quieres recibir</h3>
+      <p class="muted">Elige los avisos para todos tus dispositivos. El historial siempre guarda la actividad.</p>
+      {% for key, label in categories.items() %}
+      <label class="pair pref">{{ label }}<input type="checkbox" role="switch" data-pref="{{ key }}" {% if key not in muted %}checked{% endif %}></label>
+      {% endfor %}
+      <small id="pref-result" role="status"></small>
+      {% if devices %}
+      <details><summary>Dispositivos vinculados ({{ devices|length }})</summary>
+        {% for d in devices %}
+        <div class="pair device-row"><span>{{ 'Este dispositivo' if d == current_device else 'Dispositivo ' ~ d.id }}<br><small>Desde {{ d.created_at|localdate }}</small></span>
+        <button class="text-btn" data-revoke="{{ d.id }}">Desvincular</button></div>
+        {% endfor %}
+      </details>
+      {% endif %}
+    </section>
+    <section class="card">
+      <h2>Contacto</h2>
+      {% if business %}
+      <p>Para tus pedidos se usa el contacto de {{ business.name }}.</p>
+      <strong>{{ business.preferred_contact_type|es }} · {{ business.preferred_contact_value }}</strong>
+      {% if user.is_business_admin %}<p><a href="/business">Editar en Mi negocio</a></p>{% endif %}
+      {% else %}
+      <p class="muted">Los negocios usarán este dato para tus próximos pedidos.</p>
+      <form data-profile action="/api/auth/contact" method="post">
+        <div class="contact-fields">
+          <label>Medio
+            <select name="preferred_contact_type">{% for value,label in contact_options %}<option value="{{ value }}" {% if user.preferred_contact_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          </label>
+          <label>Dato de contacto<input name="preferred_contact_value" value="{{ user.preferred_contact_value or '' }}" required maxlength="255" placeholder="Número o correo"></label>
+        </div>
+        <div><button class="btn btn-small">Guardar contacto</button> <span role="status"></span></div>
+      </form>
+      {% endif %}
+    </section>
+    <details class="card"><summary>Cambiar contraseña</summary>
+      <form data-profile action="/api/auth/password" method="post">
+        <label>Contraseña actual<input type="password" name="current_password" required autocomplete="current-password"></label>
+        <label>Nueva contraseña<input type="password" name="new_password" required minlength="8" placeholder="Mínimo 8 caracteres" autocomplete="new-password"></label>
+        <label>Confirmar contraseña<input type="password" name="new_password_confirm" required minlength="8" autocomplete="new-password"></label>
+        <div><button class="btn btn-small">Cambiar contraseña</button> <span role="status"></span></div>
+      </form>
+    </details>
+    <section class="card" id="encargos">
+      <h2>Encargos</h2>
+    {% for c in commissions %}
+    <article id="commission-{{ c.id }}" class="order-card">
+      #{{ c.id }} · {{ c.listing.name }} · {{ c.status|es }}
+      {% if c.quoted_price %} · cotización ${{ '%.2f'|format(c.quoted_price|float) }}{% endif %}
+      <p>{{ c.brief }}</p>
+      {% if c.status == 'quoted' and c.buying_user_id == user.id %}
+      <button class="btn btn-small" data-accept-commission="{{ c.id }}">Aceptar cotización</button>
+      {% endif %}
+    </article>
+    {% else %}
+    <p class="muted">No hay solicitudes de encargo.</p>
     {% endfor %}
-  </p>
-  {% endif %}
+  </section>
 
   {% if business %}
-  <section class="card">
-    <h2>Tu negocio (como comprador)</h2>
-    <p>Rol: {{ user.business_role|es }} · Contacto: {% if business.preferred_contact_type == 'other' %}Contacto: {{ business.preferred_contact_value }}{% else %}{{ business.preferred_contact_type|es }} · {{ business.preferred_contact_value }}{% endif %}</p>
-    <p>Catálogos y pedidos que te llegan están en <a href="/business">mi negocio</a>.</p>
-  </section>
-
-  <section>
-    <h2>Pedidos semanales (a otros negocios)</h2>
+  <section class="card" id="semanales">
+    <h2>Pedidos semanales</h2>
     <ul>
       {% for r in recurring %}
       {% set q = recurring_quotes.get(r.id) %}
@@ -101,27 +165,6 @@
     </form>
   </section>
   {% endif %}
-
-  <section>
-    <h2>Encargos</h2>
-    {% for c in commissions %}
-    <article class="order-card">
-      #{{ c.id }} · artículo {{ c.listing_id }} · {{ c.status|es }}
-      {% if c.quoted_price %} · cotización ${{ '%.2f'|format(c.quoted_price|float) }}{% endif %}
-      <p>{{ c.brief }}</p>
-      {% if c.status == 'quoted' and c.buying_user_id == user.id %}
-      <button class="btn btn-small" data-accept-commission="{{ c.id }}">Aceptar cotización</button>
-      {% endif %}
-    </article>
-    {% else %}
-    <p class="muted">No hay solicitudes de encargo.</p>
-    {% endfor %}
-  </section>
-
-  <section class="card">
-    <h2>Pedidos</h2>
-    <p class="muted">Los pedidos hechos y los que llegan a tu negocio están en una sola pantalla, con filtros por estado.</p>
-    <p><a class="btn btn-small" href="/orders">Ver pedidos</a></p>
-  </section>
+  </div>
 </section>
 {% endblock %}

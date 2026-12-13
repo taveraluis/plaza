@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import Checkout, Order, Payment, User
+from app.services.notifications import notify_order
 from app.services.orders import can_approve, is_buyer_party
 
 
@@ -64,6 +65,7 @@ def record_collected(db: Session, order: Order, user: User) -> None:
     db.add(Payment(order_id=order.id, amount=order.total, status="succeeded",
                    provider="direct", payer_label=f"Cobrado por {user.username}"))
     order.payment_status = "recorded"
+    notify_order(db, order, "paid")
     db.commit()
 
 
@@ -90,6 +92,7 @@ def settle(db: Session, event) -> None:
             raise HTTPException(409, "El cobro no coincide con el pedido.")
         attempt.state = "paid"
         order.payment_status = "paid"
+        notify_order(db, order, "paid")
         db.add(Payment(order_id=order.id, amount=order.total, status="succeeded",
                        provider="stripe", payer_label="Stripe Checkout",
                        stripe_payment_intent_id=session.payment_intent))

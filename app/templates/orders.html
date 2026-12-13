@@ -32,7 +32,7 @@
   <p class="directory-count">{{ orders|length }} {% if orders|length == 1 %}pedido{% else %}pedidos{% endif %}</p>
 
   {% for order in orders %}
-  <article class="order-card" data-order="{{ order.id }}">
+  <article id="order-{{ order.id }}" class="order-card" data-order="{{ order.id }}">
     <header>
       <strong>#{{ order.public_ref }}</strong>
       <span class="pill">{{ order.status|es }}</span>

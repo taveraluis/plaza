@@ -10,6 +10,7 @@
 'art':'M12 2a10 10 0 1 0 0 20q3 0 2-3t3-3q5 0 5-5a10 10 0 0 0-10-9zM7 10h.8M11 6h.8M16 8h.8M6 15h.8',
 'services':'M12 2q0 10 10 10-10 0-10 10 0-10-10-10 10 0 10-10zM20 2v5m-2.5-2.5h5',
 'pin':'M20 10q0 5-8 12Q4 15 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+'bell':'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0M12 2v1',
 'user':'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0'
 } %}
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ paths[name] }}"/></svg>
@@ -34,8 +35,10 @@
   <meta name="twitter:description" content="{% block twitter_description %}{{ sys.seo_description }}{% endblock %}">
   <meta name="theme-color" content="#fffaf1">
   <meta name="robots" content="{% block robots %}index,follow{% endblock %}">
+  <link rel="manifest" href="/static/plaza.webmanifest">
+  <link rel="apple-touch-icon" href="/static/plaza-192.png">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/css/style.css?v=8">
+  <link rel="stylesheet" href="/static/css/style.css?v=10">
   {% block jsonld %}
   <script type="application/ld+json">
   {
@@ -48,7 +51,7 @@
   </script>
   {% endblock %}
 </head>
-<body {% if user %}data-user="1"{% endif %}>
+<body {% if user %}data-user="{{ user.id }}"{% endif %}>
   <a class="skip" href="#main">Saltar al contenido</a>
   <header class="site-header">
     <div class="wrap nav">
@@ -60,6 +63,7 @@
         {% endif %}
         {% if user %}
           <a href="/orders">Pedidos</a>
+          <a class="bell" href="/notifications" aria-label="Notificaciones" title="Notificaciones">{{ icon('bell') }}<span data-count {% if not unread %}hidden{% endif %}>{{ unread }}</span></a>
           <a href="/account">Cuenta</a>
           {% if user.business_id %}<a href="/business">Mi negocio</a>{% endif %}
           {% if user.is_platform_admin %}<a href="/admin">Admin</a>{% endif %}
@@ -87,6 +91,7 @@
     </div>
   </footer>
   {% endblock %}
-  <script src="/static/js/app.js?v=8" defer></script>
+  <script src="/static/js/app.js?v=10" defer></script>
+  <script src="/static/js/notifications.js?v=1" defer></script>
 </body>
 </html>

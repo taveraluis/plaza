@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Notificaciones | Plaza{% endblock %}
+{% block robots %}noindex{% endblock %}
+{% block content %}
+<section class="wrap inbox">
+  <a href="/account#avisos">Configurar avisos</a>
+  <h1>Notificaciones</h1>
+  <div class="pair">
+    <span>{{ unread }} sin leer</span>
+    {% if unread %}<button class="text-btn" data-read-all>Marcar todas como leídas</button>{% endif %}
+  </div>
+  {% for a in alerts %}
+  <a class="alert-row {% if a.unread %}unread{% endif %}" data-alert="{{ a.id }}" href="{{ a.url }}">
+    <span><strong>{% if a.unread %}<i aria-label="Sin leer"></i>{% endif %}{{ a.title }}</strong>
+    <span>{{ a.body }}</span><small>{{ a.created_at|localdate }}</small></span>{{ icon('arrow') }}
+  </a>
+  {% else %}
+  <p class="card">Aquí aparecerán las novedades de tus pedidos, pagos y encargos.</p>
+  {% endfor %}
+  <div class="pair">
+    {% if before %}<a href="/notifications">Ver recientes</a>{% endif %}
+    {% if older %}<a href="/notifications?before={{ alerts[-1].id }}">Ver anteriores</a>{% endif %}
+  </div>
+</section>
+{% endblock %}

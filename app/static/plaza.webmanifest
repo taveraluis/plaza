@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Plaza",
+  "short_name": "Plaza",
+  "lang": "es-MX",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#fffcf5",
+  "background_color": "#fffcf5",
+  "icons": [
+    {"src": "/static/plaza-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/static/plaza-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

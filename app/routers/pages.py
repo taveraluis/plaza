@@ -1,3 +1,5 @@
+from zoneinfo import ZoneInfo
+from datetime import UTC
 from urllib.parse import urlencode
 
 import segno
@@ -15,6 +17,7 @@ from app.models import (
     Catalog,
     CommissionRequest,
     InAppNotice,
+    Alert, PushSubscription, PushMute,
     Listing,
     Order,
     RecurringOrder,
@@ -29,6 +32,8 @@ from app.services.catalog import (
     recurring_vendors_payload,
     visible_catalogs_for_shop,
 )
+from app.routers.api_notifications import current_device
+from app.services.notifications import CATEGORIES, SELLER_CATEGORIES, inbox
 from app.services.orders import list_orders_for, quote_recurring, settings_row
 
 router = APIRouter(tags=["Website"])
@@ -103,6 +108,7 @@ def ctx(request: Request, db: Session, user: User | None, **extra):
     return {
         "request": request,
         "user": user,
+        "unread": inbox(db, user).filter_by(unread=True).count() if user else 0,
         "sys": row,
         "bakery": settings.marketplace_name,
         "stripe_enabled": settings.stripe_enabled,
@@ -277,6 +283,25 @@ def register_page(
     return templates.TemplateResponse("register.html", ctx(request, db, user, first=first))
 
 
+def localdate(value):
+    local = (value if value.tzinfo else value.replace(tzinfo=UTC)).astimezone(ZoneInfo(get_settings().timezone))
+    return local.strftime("%d/%m/%Y · %H:%M")
+
+
+templates.env.filters["localdate"] = localdate
+
+
+@router.get("/notifications", response_class=HTMLResponse)
+def notifications_page(request: Request, before: int | None = None, db: Session = Depends(get_db),
+                       user: User = Depends(get_current_user)):
+    query = inbox(db, user)
+    if before is not None:
+        query = query.filter(Alert.id < before)
+    rows = query.order_by(Alert.id.desc()).limit(31).all()
+    return templates.TemplateResponse("notifications.html", ctx(request, db, user, alerts=rows[:30],
+                                                               older=len(rows) > 30, before=before))
+
+
 @router.get("/account", response_class=HTMLResponse)
 def account_page(request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     recurring = []
@@ -314,6 +339,11 @@ def account_page(request: Request, db: Session = Depends(get_db), user: User = D
             request,
             db,
             user,
+            categories=CATEGORIES | (SELLER_CATEGORIES if user.is_business_manager else {}),
+            muted={r.category for r in db.query(PushMute).filter_by(user_id=user.id)},
+            devices=db.query(PushSubscription).filter_by(user_id=user.id).order_by(PushSubscription.id.desc()).all(),
+            current_device=current_device(request, db, user),
+            push_key=get_settings().vapid_public_key if get_settings().vapid_private_key else "",
             recurring=recurring,
             staff=staff,
             business=business,

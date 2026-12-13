@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user, get_current_user_optional
-from app.models import Order, User
+from app.models import Alert, Order, OrderReminder, PushDelivery, User
 from app.schemas import OrderCreateIn, OrderLineIn, OrderOut, OrderUpdateIn, QuoteIn, QuoteOut
 from app.services.payments import lock_order
 from app.services.audit import log_event
@@ -58,10 +58,10 @@ def submit_order(
         scheduled_at=payload.scheduled_at,
     )
     log_event(db, user, "order.create", "order", order.id, order.public_ref)
+    notify_order(db, order, "created")
     db.commit()
     loaded = load_order(db, order.id)
     assert loaded
-    notify_order(db, loaded, "created")
     return loaded
 
 
@@ -108,7 +108,8 @@ def update_order(
     if payload.status and payload.status not in ALLOWED_STATUS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown status.")
 
-    if payload.status and payload.status != order.status:
+    status_changed = payload.status and payload.status != order.status
+    if status_changed:
         if payload.status in SELLER_STATUSES and not can_approve(user, order):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the selling shop can approve, mark ready, or fulfill.")
         if payload.status == "cancelled" and not can_edit_pending(user, order) and not can_approve(user, order):
@@ -170,12 +171,11 @@ def update_order(
             order.contact_type = ctype
             order.contact_value = cval
 
-    changed = bool(payload.status) or content_change
+    if status_changed or content_change:
+        notify_order(db, order, order.status if status_changed else "edited")
     db.commit()
     loaded = load_order(db, order.id)
     assert loaded
-    if changed:
-        notify_order(db, loaded, "updated")
     return loaded
 
 
@@ -187,6 +187,12 @@ def delete_order(order_id: int, db: Session = Depends(get_db), user: User = Depe
     if order.payment_status != "unpaid" or order.status != "pending":
         raise HTTPException(409, "Solo puedes borrar pedidos pendientes sin pagos.")
     release_stock(db, order)
+    db.query(OrderReminder).filter_by(order_id=order.id).delete()
+    for role in ("placed", "received"):
+        alerts = db.query(Alert).filter_by(url=f"/orders?role={role}#order-{order.id}")
+        db.query(PushDelivery).filter(PushDelivery.alert_id.in_(alerts.with_entities(Alert.id))).delete(
+            synchronize_session=False)
+        alerts.update({"url": f"/orders?role={role}"})
     db.delete(order)
     db.commit()
     return {"ok": True}

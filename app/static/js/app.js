@@ -112,7 +112,7 @@ document.addEventListener("click", (event) => {
     setTimeout(() => { add.textContent = original; }, 900);
   }
   if (event.target.closest("[data-logout]")) {
-    api("/api/auth/logout", { method: "POST" }).finally(() => { window.location = "/"; });
+    logoutDevice().catch((err) => alert(err.message));
   }
   const del = event.target.closest("[data-delete]");
   if (del && confirm("¿Borrar este registro?")) {
@@ -509,49 +509,6 @@ function urlBase64ToUint8Array(base64String) {
   for (let i = 0; i < raw.length; i += 1) output[i] = raw.charCodeAt(i);
   return output;
 }
-
-async function reportPushProblem() {
-  try {
-    await api("/api/notifications/unavailable", { method: "POST", body: "{}" });
-  } catch (_err) {
-    /* The orders page still lists the order. */
-  }
-}
-
-async function registerPush() {
-  if (!document.body.dataset.user) return;
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-    await reportPushProblem();
-    return;
-  }
-  let publicKey = "";
-  try {
-    const response = await fetch("/api/notifications/vapid-public-key");
-    publicKey = (await response.json()).public_key || "";
-  } catch (_err) {
-    return;
-  }
-  if (!publicKey) return;
-  let permission = Notification.permission;
-  if (permission === "default") permission = await Notification.requestPermission();
-  if (permission !== "granted") {
-    await reportPushProblem();
-    return;
-  }
-  try {
-    const registration = await navigator.serviceWorker.register("/sw.js");
-    const existing = await registration.pushManager.getSubscription();
-    const subscription = existing || await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    });
-    await api("/api/notifications/subscription", { method: "PUT", body: JSON.stringify(subscription) });
-  } catch (_err) {
-    await reportPushProblem();
-  }
-}
-
-registerPush();
 
 document.getElementById("commission-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();

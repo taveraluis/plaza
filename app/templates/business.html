@@ -203,7 +203,7 @@
   <section>
     <h2>Solicitudes de encargo</h2>
     {% for c in commissions %}
-    <article class="order-card">
+    <article id="commission-{{ c.id }}" class="order-card">
       #{{ c.id }} · {{ c.status|es }} · {{ c.brief }}
       {% if c.status == 'requested' or c.status == 'quoted' %}
       <form class="inline" data-json-form action="/api/commissions/{{ c.id }}" method="patch">

@@ -4,6 +4,7 @@ from datetime import datetime
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, selectinload
 
+from app.services.notifications import notify_stock
 from app.models import (
     LISTING_APPOINTMENT,
     LISTING_COMMISSION,
@@ -222,6 +223,7 @@ def resolve_contact(user: User, contact_type: str | None, contact_value: str | N
 def _adjust_stock(db: Session, listing_id: int, variant_id: int | None, delta: int) -> None:
     # Lock inventory at reservation time. A quote may have become stale.
     target = db.query(Listing).filter_by(id=listing_id).populate_existing().with_for_update().first()
+    listing = target
     if variant_id:
         variant = (db.query(ListingVariant).filter_by(id=variant_id, listing_id=listing_id)
                    .populate_existing().with_for_update().first())
@@ -231,7 +233,11 @@ def _adjust_stock(db: Session, listing_id: int, variant_id: int | None, delta: i
         return
     if target.stock + delta < 0:
         raise HTTPException(409, "Ya no hay suficientes unidades disponibles.")
+    initial = db.info.setdefault("initial_stock", {}).setdefault(target, target.stock)
     target.stock += delta
+    if initial > 5 >= target.stock:
+        notify_stock(db, listing, target)
+        db.info["initial_stock"][target] = target.stock
     db.flush()
 
 

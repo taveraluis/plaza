@@ -61,6 +61,7 @@ def test_stripe_checkout(client, monkeypatch):
         assert send_event(client, session).status_code == 200
     assert client.get("/api/orders").json()[0]["payment_status"] == "paid"
     assert len(client.get("/api/payments").json()) == 1
+    assert client.get("/notifications").text.count("Pago confirmado") == 1
     assert client.post(path + "/checkout").status_code == 409
 
 

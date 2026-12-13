@@ -9,7 +9,7 @@ from app.database import SessionLocal
 from app.models import RecurringOrder, User
 from app.schemas import OrderLineIn
 from app.services.notifications import notify_order
-from app.services.orders import create_order, load_order
+from app.services.orders import create_order
 
 logger = logging.getLogger(__name__)
 
@@ -82,10 +82,8 @@ def process_due_recurring(_db: Session | None = None) -> list[int]:
                 recurring_id=row.id,
             )
             row.last_run_date = today
+            notify_order(session, order, "created")
             session.commit()
-            loaded = load_order(session, order.id)
-            if loaded:
-                notify_order(session, loaded, "created")
             created_ids.append(order.id)
         except Exception:
             logger.exception("Failed to submit recurring order %s", row_id)

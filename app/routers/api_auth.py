@@ -1,9 +1,13 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.auth import clear_login_cookie, create_token, hash_password, set_login_cookie, verify_password
 from app.database import get_db
 from app.deps import get_current_user
+from app.routers.api_notifications import browser_device, remove_device
 from app.models import SystemSettings, User
 from app.rate_limit import enforce_auth_rate_limit
 from app.schemas import LoginIn, PasswordChangeIn, RegisterIn, TokenOut, UserOut
@@ -35,6 +39,7 @@ def register(payload: RegisterIn, request: Request, response: Response, db: Sess
     db.add(user)
     db.commit()
     db.refresh(user)
+    unlink_previous_browser(request, response, db, user)
     token = create_token(user.id)
     set_login_cookie(response, token)
     return TokenOut(access_token=token)
@@ -46,13 +51,27 @@ def login(payload: LoginIn, request: Request, response: Response, db: Session = 
     user = db.query(User).filter(User.username == payload.username).first()
     if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuario o contraseña incorrectos.")
+    unlink_previous_browser(request, response, db, user)
     token = create_token(user.id)
     set_login_cookie(response, token)
     return TokenOut(access_token=token)
 
 
+def unlink_previous_browser(request, response, db, user):
+    device = browser_device(request, db)
+    if device and device.user_id != user.id:
+        remove_device(db, device)
+        db.commit()
+        response.delete_cookie("plaza_device")
+
+
 @router.post("/logout", summary="Log out")
-def logout(response: Response) -> dict:
+def logout(request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
+    device = browser_device(request, db)
+    if device:
+        remove_device(db, device)
+        db.commit()
+    response.delete_cookie("plaza_device")
     clear_login_cookie(response)
     return {"ok": True}
 
@@ -76,5 +95,21 @@ def change_password(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Elige una contraseña distinta a la actual.")
     user.password_hash = hash_password(payload.new_password)
     log_event(db, user, "user.password_change", "user", user.id)
+    db.commit()
+    return {"ok": True}
+
+
+class ContactIn(BaseModel):
+    preferred_contact_type: Literal["phone", "whatsapp", "sms", "email", "other"]
+    preferred_contact_value: str = Field(max_length=255)
+
+
+@router.patch("/contact")
+def contact(payload: ContactIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    value = payload.preferred_contact_value.strip()
+    if not value:
+        raise HTTPException(400, "Escribe tu dato de contacto.")
+    user.preferred_contact_type = payload.preferred_contact_type
+    user.preferred_contact_value = value
     db.commit()
     return {"ok": True}

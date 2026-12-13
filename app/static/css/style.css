@@ -357,3 +357,61 @@ input,textarea,select {min-width:0; max-width:100%; border-radius:9px}
 
 [hidden] {display:none !important}
 button:disabled {cursor:default;opacity:.55}
+
+/* Account and notification history */
+.bell {position:relative; display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--line); border-radius:50%}
+.bell span {position:absolute; top:-6px; right:-8px; padding:0 5px; min-width:19px; font-size:.77rem; text-align:center; background:var(--tomato); color:white; border-radius:20px}
+main > .profile {display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 2fr); gap:clamp(1rem,3vw,2.4rem); max-width:1040px; align-items:start; overflow-wrap:anywhere}
+.identity {padding:1.6rem; border-radius:20px; background:#ffd373 url('/static/favicon.svg') no-repeat right -27px top -27px / 108px; padding-top:3.4rem}
+.identity h1 {font-size:clamp(2rem,3.7vw,3rem)}
+.shortcuts {padding:.65rem .65rem 0}
+.shortcuts a,.pair,.alert-row {display:flex; align-items:center; justify-content:space-between; gap:.7rem}
+.shortcuts a,.alert-row {color:inherit; text-decoration:none; padding:.85rem 0; border-bottom:1px solid var(--line)}
+.shortcuts a {font-weight:650}
+.shortcuts a:hover,.alert-row:hover {color:var(--tomato)}
+.shortcuts svg,.alert-row svg {flex:none}
+.settings {display:grid; gap:1rem; grid-template-columns:minmax(0,1fr)}
+.profile .card {margin:0; padding:clamp(1rem,2.5vw,1.65rem)}
+.profile h2 {font-size:1.8rem; margin:0}
+.profile h3 {margin:1.2rem 0 0; font-size:1.24rem}
+.profile p {margin:.3rem 0 .85rem}
+.profile p:last-child {margin-bottom:0}
+.profile summary {cursor:pointer; font-weight:700; padding:.45rem 0}
+.profile details[open] summary {margin-bottom:.6rem}
+.profile details.card summary {font:700 1.3rem Fraunces,serif; padding:0}
+.profile a {text-underline-offset:.18em}
+.profile .push-box {background:#f6f1e5; padding:1rem 1.2rem; border-radius:13px; margin-top:1rem}
+.push-box details {margin-top:.5rem; font-size:.91rem}
+.pref,.device-row {border-top:1px solid var(--line); padding:.7rem 0}
+.pref {cursor:pointer; font-weight:550}
+.pref input {appearance:none; margin:0; padding:3px; width:44px; flex:none; height:26px; border-radius:2rem; background:#817f77; border:none; cursor:pointer}
+.pref input:checked {background:var(--forest)}
+.pref input:before {display:block; content:""; width:20px; height:20px; border-radius:50%; background:white}
+.pref input:checked:before {margin-left:auto}
+.contact-fields {display:grid; grid-template-columns:1fr 2fr; gap:.7rem}
+.contact-fields label {min-width:0}
+.profile [role=status]:not(p) {font-size:.93rem; font-weight:600}
+main > .inbox {max-width:730px}
+.inbox h1 {margin-top:.8rem}
+.inbox .pair {padding:.7rem 0 1rem; flex-wrap:wrap}
+.alert-row {padding:1.1rem; border-top:1px solid var(--line); border-bottom:none; overflow-wrap:anywhere}
+.alert-row span {display:block}
+.alert-row small {color:var(--muted)}
+.unread {background:#fff1d1}
+.unread i {display:inline-block; width:.58rem; height:.58rem; margin-right:.5rem; border-radius:50%; background:var(--tomato)}
+.order-card:target {outline:3px solid var(--tomato); scroll-margin:1rem}
+@media(max-width:740px){
+  main > .profile {grid-template-columns:minmax(0,1fr); padding-top:1rem}
+  .identity {padding:1.2rem; padding-right:4.5rem; background-size:92px}
+  .identity h1 {margin-bottom:.2rem}
+  .shortcuts {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 .95rem; padding:.3rem 0 0; font-size:.93rem}
+  .shortcuts a {gap:.25rem; padding:.7rem 0}
+  .contact-fields {grid-template-columns:minmax(0,1fr)}
+  .profile .push-box {padding:.9rem}
+  .profile input,.profile select {font-size:1rem}
+  body[data-user] .nav nav {width:100%; flex-wrap:nowrap; overflow:auto; padding:.45rem .4rem .4rem 0; white-space:nowrap; gap:1rem}
+  body[data-user] .nav {position:relative; gap:.15rem}
+  body[data-user] .bell {position:absolute; top:.6rem; right:.6rem}
+}
+
+.profile form [role=status]:not(:empty) {display:block; margin-top:.6rem}

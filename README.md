@@ -25,7 +25,7 @@ The active application is a multi-seller marketplace. The older Pastry Pastry Fl
 | Catalog | Public, private and allowlisted wholesale catalogs. Physical products, quantity tiers, minimums, variants, stock, digital offers, appointments and custom quotes. |
 | Buyers | Shop-specific carts, pickup or flat-rate shipping, notes, contacts, pending order edits, cancellation, history, approval and ready-for-pickup status. |
 | Businesses | Staff roles, incoming and outgoing orders, weekly B2B orders, skip controls, catalog and photo management, restricted buyers and commission requests. |
-| Platform | Seller onboarding, account management, marketplace copy, audit events, in-app notices, optional VAPID push, JSON API and mobile bootstrap. |
+| Platform | Seller onboarding, account management, marketplace copy, audit events, notification history, account preferences, installable web app, optional VAPID push, JSON API and mobile bootstrap. |
 | Payments | Seller-confirmed direct collection and optional hosted Stripe Checkout after approval. |
 
 The sample bakery has a public display case, a wholesale catalog and a private draft. Prices, contacts and artwork are examples. Scheduling records the requested appointment time. Sellers confirm availability through approval.
@@ -42,7 +42,7 @@ If switching from the default stack, stop the old local database with `docker co
 
 ## Cloudflare Tunnel
 
-For cloudflared on this Mac use origin `http://127.0.0.1:8181`. Set PUBLIC_BASE_URL to the public HTTPS address without a trailing slash and COOKIE_SECURE=true, then run `docker compose up -d app`. Cloudflare terminates TLS. The origin has no certificate, HTTPS listener or redirect. For a containerized tunnel on the same Docker network the origin is `http://app:8000`. Public URLs are used for Stripe returns, QR links and sharing. Keep COOKIE_SECURE=false for plain local HTTP.
+The current public site is https://store.pastrypastry.com. For cloudflared on this Mac use origin `http://127.0.0.1:8181`. Set PUBLIC_BASE_URL to the public HTTPS address without a trailing slash and COOKIE_SECURE=true, then run `docker compose up -d app`. Cloudflare terminates TLS. The origin has no certificate, HTTPS listener or redirect. For a containerized tunnel on the same Docker network the origin is `http://app:8000`. Public URLs are used for Stripe returns, QR links and sharing. Keep COOKIE_SECURE=false for plain local HTTP.
 
 ## Stripe setup
 
@@ -66,3 +66,13 @@ The disposable image runs pytest with isolated SQLite data and no host mounts. P
 ### Local test cleanup
 
 An earlier bind-mounted test run on this Mac stalled in OrbStack while copying test files. Its disposable container is `plaza-app-run-aea4b6eb1436`. It publishes no port. Docker could not kill the blocked copy. At the next convenient OrbStack restart, check `docker compose ps -a`. If the stopped test container remains, remove it with `docker rm plaza-app-run-aea4b6eb1436`. The test command above copies fixtures into its image at build time.
+
+## Phone alerts and history
+
+Use your public HTTPS origin. On iOS 16.4 or later, add Plaza to the Home Screen and open it from there. Under **Cuenta → Avisos**, tap **Activar avisos** on each browser. Desktop and Android users can also opt in without installing. The bell opens **Notificaciones**. Muting a category affects push on all linked devices and preserves the inbox. Logout unlinks just that browser. Other browsers can be disconnected from the profile.
+
+Keep a stable P-256 VAPID pair in the private deployment environment. VAPID_PRIVATE_KEY is the base64url private scalar (32 bytes), VAPID_PUBLIC_KEY the base64url uncompressed point (65 bytes), both without padding. VAPID_SUBJECT should be an HTTPS contact URL or mailto address. Never commit private keys. Changing the pair requires browsers to resubscribe. Without both keys, in-app history still works.
+
+New orders, edits, cancellations, status changes, accepted direct payments, verified Stripe payments, commissions, recurring orders and stock crossing from above five to five or fewer generate role-specific entries. Sellers receive one reminder after five minutes if the order is pending. Approved appointments booked more than an hour ahead get a reminder an hour before the scheduled time. No separate shipping or pickup time is assumed.
+
+The app scheduler drains PostgreSQL delivery and reminder tables every four seconds. Each device has one job per alert. Transient failures retry up to four times with backoff. Expired endpoints are removed. A stable notification tag helps collapse repeat deliveries if a worker restarts after sending. Provider acceptance does not guarantee display. For operational checks, inspect counts and oldest due time in push_deliveries and order_reminders. Avoid logging subscription endpoints or keys.

@@ -6,8 +6,8 @@ from app.deps import get_current_user
 from app.models import LISTING_COMMISSION, CommissionRequest, User
 from app.schemas import CommissionCreateIn, CommissionOut, CommissionQuoteIn
 from app.services.catalog import get_visible_listing
-from app.services.notifications import notify_order
-from app.services.orders import create_commission_order, is_seller_staff, load_order
+from app.services.notifications import notify_commission, notify_order
+from app.services.orders import create_commission_order, is_seller_staff
 
 router = APIRouter(prefix="/api/commissions", tags=["Commissions"])
 
@@ -63,6 +63,8 @@ def create_commission(
         pay_later=payload.pay_later,
     )
     db.add(row)
+    db.flush()
+    notify_commission(db, row)
     db.commit()
     db.refresh(row)
     return row
@@ -78,8 +80,11 @@ def quote_commission(
     row = _load(db, request_id, user)
     if not user.is_platform_admin and not is_seller_staff(user, row.selling_business_id):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the selling shop can quote.")
+    changed = row.quoted_price != payload.quoted_price or row.status != (payload.status or "quoted")
     row.quoted_price = payload.quoted_price
     row.status = payload.status or "quoted"
+    if changed and row.status == "quoted":
+        notify_commission(db, row)
     db.commit()
     db.refresh(row)
     return row
@@ -107,9 +112,7 @@ def accept_commission(
     )
     row.status = "accepted"
     row.order_id = order.id
+    notify_order(db, order, "created")
     db.commit()
     db.refresh(row)
-    loaded = load_order(db, order.id)
-    if loaded:
-        notify_order(db, loaded, "created")
     return row
