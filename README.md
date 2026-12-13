@@ -13,7 +13,7 @@ docker compose ps
 
 Open [Plaza](http://localhost:8181) and [create the first account](http://localhost:8181/register) locally before opening a tunnel. The first registration becomes platform administrator. Subsequent registrations are customers. Use **Admin → Registrar negocio + primer administrador** to create a seller. For a sample store, register a second account, then assign that account its business ID and the role `admin` under **Admin → Usuarios**. No preset credentials.
 
-The app runs FastAPI and serves its templates, scripts, fonts, images and QR codes over HTTP. The Docker host binds only 127.0.0.1:8181. PostgreSQL 16 runs on the internal network. The named volumes plaza_pgdata and plaza_uploads persist across rebuilds. Back up both the database and uploads. Set SEED_DEMO=false before initializing a new database for an empty directory. Changing it later preserves existing records.
+The app runs Python 3.13 and FastAPI and serves its templates, scripts, fonts, images and QR codes over HTTP. The Docker host binds only 127.0.0.1:8181. PostgreSQL 16.16 runs on the internal network. The named volumes plaza_pgdata and plaza_uploads persist across rebuilds. Back up both the database and uploads. Set SEED_DEMO=false before initializing a new database for an empty directory. Changing it later preserves existing records.
 
 ## Feature inventory
 
