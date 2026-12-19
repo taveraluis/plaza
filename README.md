@@ -76,3 +76,23 @@ Keep a stable P-256 VAPID pair in the private deployment environment. VAPID_PRIV
 New orders, edits, cancellations, status changes, accepted direct payments, verified Stripe payments, commissions, recurring orders and stock crossing from above five to five or fewer generate role-specific entries. Sellers receive one reminder after five minutes if the order is pending. Approved appointments booked more than an hour ahead get a reminder an hour before the scheduled time. No separate shipping or pickup time is assumed.
 
 The app scheduler drains PostgreSQL delivery and reminder tables every four seconds. Each device has one job per alert. Transient failures retry up to four times with backoff. Expired endpoints are removed. A stable notification tag helps collapse repeat deliveries if a worker restarts after sending. Provider acceptance does not guarantee display. For operational checks, inspect counts and oldest due time in push_deliveries and order_reminders. Avoid logging subscription endpoints or keys.
+
+## Optional storefront analytics
+
+Set UMAMI_WEBSITE_ID in the deployment .env to enable pageviews and heatmaps
+on the directory, category, shop, catalog and product pages. Leave it empty
+to disable collection. Recreate the app after changing it. Keep credentials
+out of the storefront. The website ID is public.
+
+The browser loads both scripts from /analytics on Plaza. The app forwards
+only the tracker, recorder, site recorder settings, events and heatmap batches
+to http://host.docker.internal:3003 on the Docker Desktop/OrbStack host.
+Browser localhost would point at the shopper's device. No dashboard or MCP
+route is proxied. The recorder settings suppress session replay even when
+enabled upstream. The upstream heatmap sampling rate still applies.
+
+Verify /analytics/script.js, /analytics/recorder.js and POST /analytics/api/send
+in browser network tools. A sampled click or scroll should also produce
+POST /analytics/api/record after batching. Confirm the login and shop cart
+omit both tags. Run the isolated suite with
+`docker compose -f compose.test.yaml run --rm --build tests`.
