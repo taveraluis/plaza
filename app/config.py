@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     secret_key: str
     database_url: str
     public_base_url: str = "http://localhost:8181"
+    umami_website_id: str = ""
     cookie_secure: bool = False
     timezone: str = "America/Tijuana"
     access_token_minutes: int = 60 * 24 * 7

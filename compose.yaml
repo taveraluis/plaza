@@ -8,6 +8,7 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://plaza:${DB_PASSWORD:-}@db:5432/plaza}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
+      UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8181}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}

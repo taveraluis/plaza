@@ -112,6 +112,9 @@ def ctx(request: Request, db: Session, user: User | None, **extra):
         "sys": row,
         "bakery": settings.marketplace_name,
         "stripe_enabled": settings.stripe_enabled,
+        "umami_id": settings.umami_website_id if request.scope["endpoint"].__name__ in {
+            "home", "category_page", "shop_page", "catalog_page", "listing_page"
+        } else "",
         "base_url": settings.public_base_url.rstrip("/"),
         "weekdays": WEEKDAYS,
         "contact_options": CONTACT_OPTIONS,

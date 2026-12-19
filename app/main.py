@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from app.config import get_settings
 from app.database import SessionLocal
 from app.routers import (
+    analytics,
     api_admin,
     api_auth,
     api_business,
@@ -85,6 +86,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 @app.get("/sw.js", include_in_schema=False)
 def service_worker():
     return FileResponse("app/static/sw.js", media_type="application/javascript")
+app.include_router(analytics.router)
 app.include_router(pages.router)
 app.include_router(api_auth.router)
 app.include_router(api_catalog.router)

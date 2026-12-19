@@ -50,6 +50,10 @@
   }
   </script>
   {% endblock %}
+  {% if umami_id %}
+  <script defer src="/analytics/script.js" data-website-id="{{ umami_id }}"></script>
+  <script defer src="/analytics/recorder.js" data-website-id="{{ umami_id }}"></script>
+  {% endif %}
 </head>
 <body {% if user %}data-user="{{ user.id }}"{% endif %}>
   <a class="skip" href="#main">Saltar al contenido</a>
